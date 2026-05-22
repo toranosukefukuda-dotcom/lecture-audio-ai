@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>講義音声ノートAI</title>
+<style>
+  :root {
+    --bg: #0f1419;
+    --surface: #1a2028;
+    --surface-2: #232b35;
+    --border: #2d3742;
+    --text: #e8eef5;
+    --text-dim: #8a96a3;
+    --accent: #5eb3ff;
+    --accent-hover: #7ec4ff;
+    --success: #4ade80;
+    --error: #f87171;
+    --warning: #fbbf24;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 100vh;
+    padding: 16px;
+  }
+
+  .container {
+    max-width: 720px;
+    margin: 0 auto;
+  }
+
+  header {
+    text-align: center;
+    padding: 24px 0 32px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
+  }
+
+  h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  h1 .icon {
+    margin-right: 8px;
+  }
+
+  .subtitle {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    margin-top: 6px;
+  }
+
+  /* API Key設定エリア */
+  .api-key-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+
+  .api-key-section.collapsed .api-key-body {
+    display: none;
+  }
+
+  .api-key-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+
+  .api-key-header .status {
+    font-size: 0.75rem;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: var(--surface-2);
+    color: var(--text-dim);
+  }
+
+  .api-key-header .status.ok {
+    background: rgba(74, 222, 128, 0.15);
+    color: var(--success);
+  }
+
+  .api-key-body {
+    margin-top: 12px;
+  }
+
+  /* フォーム */
+  .form-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+
+  .field {
+    margin-bottom: 16px;
+  }
+
+  .field:last-child {
+    margin-bottom: 0;
+  }
+
+  label {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+
+  input[type="text"],
+  input[type="password"] {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    color: var(--text);
+    font-size: 1rem;
+    font-family: inherit;
+    transition: border-color 0.15s;
+  }
+
+  input[type="text"]:focus,
+  input[type="password"]:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  input[type="file"] {
+    width: 100%;
+    color: var(--text-dim);
+    font-size: 0.9rem;
+    padding: 8px 0;
+  }
+
+  input[type="file"]::file-selector-button {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.9rem;
+    margin-right: 10px;
+  }
+
+  input[type="file"]::file-selector-button:hover {
+    background: var(--border);
+  }
+
+  button {
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  button.primary {
+    width: 100%;
+    background: var(--accent);
+    color: var(--bg);
+    border: none;
+    border-radius: 8px;
+    padding: 14px;
+    font-size: 1rem;
+    font-weight: 700;
+    margin-top: 8px;
+  }
+
+  button.primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
+
+  button.primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  button.secondary {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 0.8rem;
+  }
+
+  button.secondary:hover {
+    background: var(--border);
+  }
+
+  button.ghost {
+    background: transparent;
+    color: var(--text-dim);
+    border: none;
+    font-size: 0.85rem;
+    padding: 6px 10px;
+  }
+
+  button.ghost:hover {
+    color: var(--text);
+  }
+
+  /* ローディング */
+  .loader {
+    display: none;
+    text-align: center;
+    padding: 20px;
+    color: var(--text-dim);
+  }
+
+  .loader.show {
+    display: block;
+  }
+
+  .spinner {
+    display: inline-block;
+    width: 24px;
+    height: 24px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin-right: 8px;
+    vertical-align: middle;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* 結果表示 */
+  .results {
+    display: none;
+  }
+
+  .results.show {
+    display: block;
+  }
+
+  .result-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+
+  .result-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+
+  .result-header h2 {
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  .result-content {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    font-size: 0.95rem;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    max-height: 400px;
+    overflow-y: auto;
+  }
+
+  .result-content:empty::before {
+    content: "(まだ生成されていません)";
+    color: var(--text-dim);
+    font-style: italic;
+  }
+
+  /* エラー表示 */
+  .error-box {
+    background: rgba(248, 113, 113, 0.1);
+    border: 1px solid var(--error);
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 16px;
+    color: var(--error);
+    font-size: 0.9rem;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    display: none;
+  }
+
+  .error-box.show {
+    display: block;
+  }
+
+  .error-box .title {
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+
+  /* トースト */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: var(--surface-2);
+    color: var(--text);
+    padding: 10px 18px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    font-size: 0.9rem;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    transition: transform 0.3s ease;
+    z-index: 100;
+  }
+
+  .toast.show {
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .toast.success {
+    border-color: var(--success);
+  }
+
+  /* フッター */
+  footer {
+    text-align: center;
+    padding: 24px 0;
+    color: var(--text-dim);
+    font-size: 0.8rem;
+  }
+
+  footer a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  /* レスポンシブ */
+  @media (max-width: 480px) {
+    body { padding: 12px; }
+    h1 { font-size: 1.25rem; }
+    .form-section, .result-section, .api-key-section {
+      padding: 16px;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1><span class="icon">🎙️</span>講義音声ノートAI</h1>
+    <p class="subtitle">音声ファイルから文字起こし・要約・要点を自動生成</p>
+  </header>
+
+  <!-- APIキー設定 -->
+  <div class="api-key-section" id="apiKeySection">
+    <div class="api-key-header" onclick="toggleApiKey()">
+      <span>🔑 Gemini APIキー設定</span>
+      <span class="status" id="apiKeyStatus">未設定</span>
+    </div>
+    <div class="api-key-body">
+      <div class="field">
+        <label for="apiKey">APIキー（端末内に保存、外部送信なし）</label>
+        <input type="password" id="apiKey" placeholder="AIzaSy...">
+      </div>
+      <div style="display: flex; gap: 8px;">
+        <button class="secondary" onclick="saveApiKey()">保存</button>
+        <button class="ghost" onclick="clearApiKey()">削除</button>
+        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="margin-left: auto; align-self: center; font-size: 0.8rem; color: var(--accent); text-decoration: none;">キーを取得 →</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 入力フォーム -->
+  <div class="form-section">
+    <div class="field">
+      <label for="lectureName">講義名（任意）</label>
+      <input type="text" id="lectureName" placeholder="例: 経済学入門 第3回">
+    </div>
+    <div class="field">
+      <label for="audioFile">音声ファイル ※短い音声（30秒〜2分）で試すのが推奨</label>
+      <input type="file" id="audioFile" accept="audio/*">
+    </div>
+    <button class="primary" id="runBtn" onclick="runTranscription()">▶ 実行</button>
+  </div>
+
+  <!-- エラー表示 -->
+  <div class="error-box" id="errorBox">
+    <div class="title">⚠ エラーが発生しました</div>
+    <div id="errorMessage"></div>
+  </div>
+
+  <!-- ローディング -->
+  <div class="loader" id="loader">
+    <span class="spinner"></span>
+    <span id="loaderText">処理中...</span>
+  </div>
+
+  <!-- 結果 -->
+  <div class="results" id="results">
+    <div class="result-section">
+      <div class="result-header">
+        <h2>📝 文字起こし</h2>
+        <button class="secondary" onclick="copyResult('transcript')">コピー</button>
+      </div>
+      <div class="result-content" id="transcript"></div>
+    </div>
+
+    <div class="result-section">
+      <div class="result-header">
+        <h2>📋 要約（3行）</h2>
+        <button class="secondary" onclick="copyResult('summary')">コピー</button>
+      </div>
+      <div class="result-content" id="summary"></div>
+    </div>
+
+    <div class="result-section">
+      <div class="result-header">
+        <h2>✅ 要点</h2>
+        <button class="secondary" onclick="copyResult('points')">コピー</button>
+      </div>
+      <div class="result-content" id="points"></div>
+    </div>
+  </div>
+
+  <footer>
+    <p>講義音声ノートAI / Gemini API連携</p>
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================
+// 設定
+// ============================================
+const STORAGE_KEY = 'gemini_api_key';
+
+// 使用するGeminiモデル（公式: https://ai.google.dev/gemini-api/docs/models）
+// 音声入力対応モデルを使用
+const MODEL = 'gemini-2.5-flash';
+
+// ============================================
+// 初期化
+// ============================================
+window.addEventListener('DOMContentLoaded', () => {
+  const savedKey = localStorage.getItem(STORAGE_KEY);
+  if (savedKey) {
+    document.getElementById('apiKey').value = savedKey;
+    updateApiKeyStatus(true);
+    document.getElementById('apiKeySection').classList.add('collapsed');
+  }
+});
+
+// ============================================
+// APIキー管理
+// ============================================
+function toggleApiKey() {
+  document.getElementById('apiKeySection').classList.toggle('collapsed');
+}
+
+function saveApiKey() {
+  const key = document.getElementById('apiKey').value.trim();
+  if (!key) {
+    showToast('APIキーを入力してください', false);
+    return;
+  }
+  localStorage.setItem(STORAGE_KEY, key);
+  updateApiKeyStatus(true);
+  document.getElementById('apiKeySection').classList.add('collapsed');
+  showToast('APIキーを保存しました', true);
+}
+
+function clearApiKey() {
+  localStorage.removeItem(STORAGE_KEY);
+  document.getElementById('apiKey').value = '';
+  updateApiKeyStatus(false);
+  showToast('APIキーを削除しました', true);
+}
+
+function updateApiKeyStatus(isSet) {
+  const status = document.getElementById('apiKeyStatus');
+  if (isSet) {
+    status.textContent = '設定済み';
+    status.classList.add('ok');
+  } else {
+    status.textContent = '未設定';
+    status.classList.remove('ok');
+  }
+}
+
+// ============================================
+// ファイルをBase64に変換
+// ============================================
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const base64 = reader.result.split(',')[1];
+      resolve(base64);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+// ============================================
+// Gemini API 呼び出し
+// ============================================
+async function callGeminiWithAudio(apiKey, audioBase64, mimeType, prompt) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${apiKey}`;
+
+  const body = {
+    contents: [{
+      parts: [
+        { text: prompt },
+        {
+          inline_data: {
+            mime_type: mimeType,
+            data: audioBase64
+          }
+        }
+      ]
+    }]
+  };
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+
+  const data = await res.json();
+
+  if (!res.ok) {
+    const errMsg = data?.error?.message || `HTTP ${res.status}`;
+    throw new Error(errMsg);
+  }
+
+  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!text) {
+    throw new Error('APIから空の応答が返ってきました');
+  }
+  return text;
+}
+
+async function callGeminiWithText(apiKey, prompt) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${apiKey}`;
+
+  const body = {
+    contents: [{
+      parts: [{ text: prompt }]
+    }]
+  };
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+
+  const data = await res.json();
+
+  if (!res.ok) {
+    const errMsg = data?.error?.message || `HTTP ${res.status}`;
+    throw new Error(errMsg);
+  }
+
+  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!text) {
+    throw new Error('APIから空の応答が返ってきました');
+  }
+  return text;
+}
+
+// ============================================
+// メイン処理
+// ============================================
+async function runTranscription() {
+  const apiKey = localStorage.getItem(STORAGE_KEY);
+  const audioInput = document.getElementById('audioFile');
+  const lectureName = document.getElementById('lectureName').value.trim();
+  const file = audioInput.files[0];
+
+  // バリデーション
+  if (!apiKey) {
+    showError('Gemini APIキーが設定されていません。\n上部の「APIキー設定」から登録してください。');
+    document.getElementById('apiKeySection').classList.remove('collapsed');
+    return;
+  }
+  if (!file) {
+    showError('音声ファイルを選択してください。');
+    return;
+  }
+
+  // ファイルサイズチェック（inline data は約20MBまで）
+  const maxSize = 20 * 1024 * 1024;
+  if (file.size > maxSize) {
+    showError(`音声ファイルが大きすぎます（${(file.size / 1024 / 1024).toFixed(1)}MB）。\n20MB以下の短い音声で試してください。`);
+    return;
+  }
+
+  // UI: ローディング表示
+  hideError();
+  setRunning(true);
+  document.getElementById('results').classList.remove('show');
+
+  try {
+    // Step 1: 音声 → 文字起こし
+    setLoaderText('音声を文字起こし中...');
+    const audioBase64 = await fileToBase64(file);
+    const mimeType = file.type || 'audio/mpeg';
+
+    const transcriptPrompt = `この音声ファイルを文字起こししてください。
+${lectureName ? `この音声は「${lectureName}」という講義です。` : ''}
+発言を忠実に、自然な日本語で全文書き出してください。タイムスタンプは不要です。`;
+
+    const transcript = await callGeminiWithAudio(apiKey, audioBase64, mimeType, transcriptPrompt);
+    document.getElementById('transcript').textContent = transcript;
+
+    // Step 2: 文字起こし → 要約
+    setLoaderText('要約を生成中...');
+    const summaryPrompt = `以下は${lectureName ? `「${lectureName}」という` : ''}講義の文字起こしです。
+内容を3行で要約してください。各行は「1. 」「2. 」「3. 」で始めてください。
+
+【文字起こし】
+${transcript}`;
+
+    const summary = await callGeminiWithText(apiKey, summaryPrompt);
+    document.getElementById('summary').textContent = summary;
+
+    // Step 3: 文字起こし → 要点
+    setLoaderText('要点を抽出中...');
+    const pointsPrompt = `以下は${lectureName ? `「${lectureName}」という` : ''}講義の文字起こしです。
+重要な要点を3〜5個の箇条書きで抽出してください。各項目は「・」で始めてください。
+
+【文字起こし】
+${transcript}`;
+
+    const points = await callGeminiWithText(apiKey, pointsPrompt);
+    document.getElementById('points').textContent = points;
+
+    // 結果表示
+    document.getElementById('results').classList.add('show');
+    showToast('生成完了！', true);
+
+  } catch (err) {
+    console.error(err);
+    let msg = err.message || String(err);
+    if (msg.includes('API key') || msg.includes('401') || msg.includes('403')) {
+      msg = `APIキーが無効か、権限がありません。\n設定を確認してください。\n\n詳細: ${msg}`;
+    }
+    showError(msg);
+  } finally {
+    setRunning(false);
+  }
+}
+
+// ============================================
+// UIヘルパー
+// ============================================
+function setRunning(running) {
+  const btn = document.getElementById('runBtn');
+  const loader = document.getElementById('loader');
+  btn.disabled = running;
+  btn.textContent = running ? '処理中...' : '▶ 実行';
+  loader.classList.toggle('show', running);
+}
+
+function setLoaderText(text) {
+  document.getElementById('loaderText').textContent = text;
+}
+
+function showError(message) {
+  const box = document.getElementById('errorBox');
+  document.getElementById('errorMessage').textContent = message;
+  box.classList.add('show');
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function hideError() {
+  document.getElementById('errorBox').classList.remove('show');
+}
+
+function copyResult(id) {
+  const text = document.getElementById(id).textContent;
+  if (!text) {
+    showToast('コピーする内容がありません', false);
+    return;
+  }
+  navigator.clipboard.writeText(text).then(() => {
+    showToast('コピーしました', true);
+  }).catch(() => {
+    showToast('コピーに失敗しました', false);
+  });
+}
+
+function showToast(message, success) {
+  const toast = document.getElementById('toast');
+  toast.textContent = message;
+  toast.classList.toggle('success', !!success);
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2200);
+}
+</script>
+</body>
+</html>
